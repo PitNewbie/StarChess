@@ -1,0 +1,6 @@
+{
+  "name": "Catur Nusantara",
+  "description": "Arena catur online dengan matchmaking global, bot bertenaga Stockfish 19 yang bermain layaknya manusia, sistem rank hingga Good Sepuh, dan riwayat pertandingan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

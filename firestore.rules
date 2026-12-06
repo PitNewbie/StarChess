@@ -1,0 +1,140 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny all paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'uid', 'nickname', 'countryCode', 'countryName',
+        'rankIndex', 'stars', 'wins', 'losses', 'draws',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'nickname', 'countryCode', 'countryName',
+        'rankIndex', 'stars', 'wins', 'losses', 'draws',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.uid is string && data.uid == userId && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+      data.nickname is string && data.nickname.size() >= 2 && data.nickname.size() <= 24 &&
+      data.nickname.matches('^[a-zA-Z0-9_ .\\-]+$') &&
+      data.countryCode is string && data.countryCode.size() == 2 &&
+      data.countryCode.matches('^[A-Z]{2}$') &&
+      data.countryName is string && data.countryName.size() >= 2 && data.countryName.size() <= 64 &&
+      data.rankIndex is int && data.rankIndex >= 0 && data.rankIndex <= 7 &&
+      data.stars is int && data.stars >= 0 && data.stars <= 999 &&
+      data.wins is int && data.wins >= 0 && data.wins <= 100000 &&
+      data.losses is int && data.losses >= 0 && data.losses <= 100000 &&
+      data.draws is int && data.draws >= 0 && data.draws <= 100000 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidMatchRecord(data, userId, matchId) {
+      return data.keys().hasAll([
+        'matchId', 'ownerId', 'opponentName', 'opponentCountryCode',
+        'opponentCountryName', 'opponentRankIndex', 'playerColor',
+        'result', 'reason', 'starDelta', 'rankBefore', 'rankAfter',
+        'totalMoves', 'durationSec', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'matchId', 'ownerId', 'opponentName', 'opponentCountryCode',
+        'opponentCountryName', 'opponentRankIndex', 'playerColor',
+        'result', 'reason', 'starDelta', 'rankBefore', 'rankAfter',
+        'totalMoves', 'durationSec', 'createdAt'
+      ]) &&
+      data.matchId is string && data.matchId == matchId && data.matchId.size() >= 1 && data.matchId.size() <= 128 &&
+      data.ownerId is string && data.ownerId == userId && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+      data.opponentName is string && data.opponentName.size() >= 2 && data.opponentName.size() <= 48 &&
+      data.opponentCountryCode is string && data.opponentCountryCode.size() == 2 &&
+      data.opponentCountryCode.matches('^[A-Z]{2}$') &&
+      data.opponentCountryName is string && data.opponentCountryName.size() >= 2 && data.opponentCountryName.size() <= 64 &&
+      data.opponentRankIndex is int && data.opponentRankIndex >= 0 && data.opponentRankIndex <= 7 &&
+      data.playerColor in ['w', 'b'] &&
+      data.result in ['win', 'loss', 'draw'] &&
+      data.reason in ['checkmate', 'resign', 'timeout', 'stalemate', 'draw'] &&
+      data.starDelta is int && data.starDelta >= -3 && data.starDelta <= 4 &&
+      data.rankBefore is int && data.rankBefore >= 0 && data.rankBefore <= 7 &&
+      data.rankAfter is int && data.rankAfter >= 0 && data.rankAfter <= 7 &&
+      data.totalMoves is int && data.totalMoves >= 0 && data.totalMoves <= 1000 &&
+      data.durationSec is int && data.durationSec >= 0 && data.durationSec <= 7200 &&
+      data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().rankIndex == 0 &&
+        incoming().stars == 0 &&
+        incoming().wins == 0 &&
+        incoming().losses == 0 &&
+        incoming().draws == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['nickname', 'countryCode', 'countryName', 'updatedAt']) ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['rankIndex', 'stars', 'wins', 'losses', 'draws', 'updatedAt']) &&
+            (incoming().wins + incoming().losses + incoming().draws) == (existing().wins + existing().losses + existing().draws + 1) &&
+            incoming().wins >= existing().wins && incoming().wins <= existing().wins + 1 &&
+            incoming().losses >= existing().losses && incoming().losses <= existing().losses + 1 &&
+            incoming().draws >= existing().draws && incoming().draws <= existing().draws + 1 &&
+            incoming().rankIndex >= existing().rankIndex - 1 && incoming().rankIndex <= existing().rankIndex + 1
+          )
+        );
+
+      allow delete: if false;
+
+      match /matches/{matchId} {
+        allow get: if isValidId(userId) && isValidId(matchId) && isOwner(userId) &&
+          exists(/databases/$(database)/documents/users/$(userId));
+        allow list: if isValidId(userId) && isOwner(userId) &&
+          resource.data.ownerId == request.auth.uid &&
+          exists(/databases/$(database)/documents/users/$(userId));
+
+        allow create: if isValidId(userId) && isValidId(matchId) &&
+          isOwner(userId) &&
+          isValidMatchRecord(incoming(), userId, matchId) &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId)) &&
+          getAfter(/databases/$(database)/documents/users/$(userId)).data.updatedAt == request.time;
+
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+  }
+}

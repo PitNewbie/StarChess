@@ -1,0 +1,168 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Chess player profile with rank tier, star progress, and win/loss/draw totals.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nickname": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24,
+          "pattern": "^[a-zA-Z0-9_ .\\-]+$"
+        },
+        "countryCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 2,
+          "pattern": "^[A-Z]{2}$"
+        },
+        "countryName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "rankIndex": {
+          "type": "integer",
+          "description": "Rank tier from 0 (Pemula) to 7 (Good Sepuh)."
+        },
+        "stars": {
+          "type": "integer",
+          "description": "Stars in current rank (0-9 for tiers 0-6, >=0 for Good Sepuh)."
+        },
+        "wins": {
+          "type": "integer"
+        },
+        "losses": {
+          "type": "integer"
+        },
+        "draws": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "nickname",
+        "countryCode",
+        "countryName",
+        "rankIndex",
+        "stars",
+        "wins",
+        "losses",
+        "draws",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MatchRecord": {
+      "title": "MatchRecord",
+      "description": "Completed chess match record with opponent metadata, result, and star delta.",
+      "type": "object",
+      "properties": {
+        "matchId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "opponentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 48
+        },
+        "opponentCountryCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 2,
+          "pattern": "^[A-Z]{2}$"
+        },
+        "opponentCountryName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "opponentRankIndex": {
+          "type": "integer"
+        },
+        "playerColor": {
+          "type": "string",
+          "enum": ["w", "b"]
+        },
+        "result": {
+          "type": "string",
+          "enum": ["win", "loss", "draw"]
+        },
+        "reason": {
+          "type": "string",
+          "enum": ["checkmate", "resign", "timeout", "stalemate", "draw"]
+        },
+        "starDelta": {
+          "type": "integer"
+        },
+        "rankBefore": {
+          "type": "integer"
+        },
+        "rankAfter": {
+          "type": "integer"
+        },
+        "totalMoves": {
+          "type": "integer"
+        },
+        "durationSec": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "matchId",
+        "ownerId",
+        "opponentName",
+        "opponentCountryCode",
+        "opponentCountryName",
+        "opponentRankIndex",
+        "playerColor",
+        "result",
+        "reason",
+        "starDelta",
+        "rankBefore",
+        "rankAfter",
+        "totalMoves",
+        "durationSec",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Player profile document owned exclusively by the authenticated user."
+    },
+    "/users/{userId}/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/MatchRecord" },
+      "description": "Subcollection storing completed match records for the player."
+    }
+  }
+}
